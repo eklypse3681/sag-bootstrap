@@ -11,12 +11,12 @@
 #
 # Usage, on the Mac, from an administrator account:
 #
-#   curl -fsSL https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh | sudo bash -s -- --name sag-mba-206
+#   curl -fsSL https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh | sudo TAILSCALE_AUTH_KEY="tskey-auth-..." bash -s -- --name sag-mba-206
 #
-# The Tailscale auth key is prompted for (hidden) when TAILSCALE_AUTH_KEY is not
-# set, so it never lands in shell history or the process list. Use a TAGGED,
-# pre-approved key. Run it at the Mac or over Screen Sharing: macOS asks a person
-# to approve Tailscale's system extension and VPN configuration the first time.
+# The Tailscale auth key comes from TAILSCALE_AUTH_KEY, as with bootstrap.ps1. Use a
+# TAGGED, pre-approved key. Without one, Tailscale is installed but not enrolled.
+# Run it at the Mac or over Screen Sharing: macOS asks a person to approve
+# Tailscale's system extension and VPN configuration the first time.
 #
 # Options:
 #   --name <host>        set the computer name (ComputerName, HostName, LocalHostName)
@@ -229,10 +229,6 @@ else
       log OK "Already enrolled in a tailnet; not re-authenticating."
     else
       KEY="${TAILSCALE_AUTH_KEY:-}"
-      if [ -z "$KEY" ] && [ -r /dev/tty ]; then
-        printf 'Tailscale auth key (input hidden, Enter to skip): ' > /dev/tty
-        IFS= read -rs KEY < /dev/tty; echo > /dev/tty
-      fi
       if [ -n "$KEY" ]; then
         # Handed over as a file, deleted straight away, so the key never appears in
         # the process list or this log.
@@ -241,7 +237,7 @@ else
         else fail "tailscale up failed (expired or revoked key?)." "tailscale"; fi
         rm -P "$kf" 2>/dev/null || rm -f "$kf"
       else
-        log WARN "No auth key given; enrol later with: $TS_CLI up"
+        log WARN "TAILSCALE_AUTH_KEY not set; enrol later with: $TS_CLI up"
       fi
     fi
 

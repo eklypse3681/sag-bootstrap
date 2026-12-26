@@ -92,12 +92,11 @@ Login** and **Screen Sharing** in System Settings > General > Sharing, then, at
 the Mac or over Screen Sharing:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh | sudo bash -s -- --name sag-mba-206
+curl -fsSL "https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh?nocache=$RANDOM" | sudo TAILSCALE_AUTH_KEY="tskey-auth-..." bash -s -- --name sag-mba-206
 ```
 
-It prompts for the Tailscale auth key with hidden input (or reads
-`TAILSCALE_AUTH_KEY`), so the key is never in shell history, and hands it to
-Tailscale as a temporary file rather than an argument. macOS asks a person to
+The Tailscale auth key comes from `TAILSCALE_AUTH_KEY`, as on Windows; the script
+hands it to Tailscale as a temporary file rather than an argument. macOS asks a person to
 approve Tailscale's system extension and VPN configuration the first time.
 
 What it changes:
