@@ -84,6 +84,35 @@ After enrollment the script reports the node's tags, and **warns** if the machin
 came up user-owned. A node that is already enrolled is not re-tagged on a re-run;
 change its tags in the admin console or re-run `tailscale up --advertise-tags=...`.
 
+## macOS
+
+`bootstrap.sh` does the same job on a Mac. Set the Mac up with **SAGAdmin as the
+first account** (so it holds the secure token FileVault needs), turn on **Remote
+Login** and **Screen Sharing** in System Settings > General > Sharing, then, at
+the Mac or over Screen Sharing:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh | sudo bash -s -- --name sag-mba-206
+```
+
+It prompts for the Tailscale auth key with hidden input (or reads
+`TAILSCALE_AUTH_KEY`), so the key is never in shell history, and hands it to
+Tailscale as a temporary file rather than an argument. macOS asks a person to
+approve Tailscale's system extension and VPN configuration the first time.
+
+What it changes:
+
+- computer name, only with `--name`
+- `/etc/ssh/clinicfleet_admin_keys` plus an sshd rule so members of `admin` also
+  accept the fleet key (the Windows `administrators_authorized_keys` model);
+  validated with `sshd -t` and rolled back if rejected
+- `/etc/sudoers.d/clinicfleet`: passwordless sudo for SAGAdmin and fleetadmin
+  only, validated with `visudo` before install
+- the standalone Tailscale package (signature checked), enrolled tagged
+- `pmset -c sleep 0`: no system sleep on AC
+
+It never touches accounts or FileVault; fleet turns FileVault on and escrows the key.
+
 ## Machine naming
 
 The script does **not** rename anything. It reads the machine's **full** computer
