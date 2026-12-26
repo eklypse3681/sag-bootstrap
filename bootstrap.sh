@@ -11,28 +11,26 @@
 #
 # Usage, on the Mac, from an administrator account:
 #
-#   curl -fsSL https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh | sudo TAILSCALE_AUTH_KEY="tskey-auth-..." bash -s -- --name sag-mba-206
+#   curl -fsSL https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh | sudo TAILSCALE_AUTH_KEY="tskey-auth-..." bash
 #
 # The Tailscale auth key comes from TAILSCALE_AUTH_KEY, as with bootstrap.ps1. Use a
 # TAGGED, pre-approved key. Without one, Tailscale is installed but not enrolled.
-# It also turns on Remote Login and Screen Sharing for administrators. Run it at
-# the Mac: macOS asks a person to approve Tailscale's system extension and VPN
-# configuration the first time.
+# The Mac keeps the name it already has (set it in System Settings first); the
+# script reads it and uses it for Tailscale. It turns on Remote Login (SSH) for
+# administrators. Run it at the Mac or over Screen Sharing: macOS asks a person
+# to approve Tailscale's system extension and VPN configuration the first time.
 #
 # Options:
-#   --name <host>        set the computer name (ComputerName, HostName, LocalHostName)
 #   --break-glass <user> expected break-glass admin (default SAGAdmin); checked only
 #   --skip-tailscale     do not install or enroll Tailscale
 
 set -u
 umask 022
 
-NAME=""
 BREAK_GLASS="SAGAdmin"
 SKIP_TS=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --name) NAME="${2:-}"; shift 2 ;;
     --break-glass) BREAK_GLASS="${2:-}"; shift 2 ;;
     --skip-tailscale) SKIP_TS=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -104,21 +102,13 @@ fi
 # ------------------------------------------------------------- 2. computer name
 
 step "Computer name"
-if [ -n "$NAME" ]; then
-  if ! printf '%s' "$NAME" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$'; then
-    fail "'$NAME' is not a valid hostname (letters, digits and hyphens)." "name"
-  else
-    scutil --set ComputerName "$NAME"; scutil --set HostName "$NAME"; scutil --set LocalHostName "$NAME"
-    log OK "Computer name set to '$NAME'."
-  fi
-fi
 CURRENT=$(scutil --get LocalHostName 2>/dev/null || hostname -s)
-log OK "Machine name: '$CURRENT'."
+log OK "Machine name: '$CURRENT' (unchanged)."
 summary "Machine" "$CURRENT"
 
-# --------------------------------------------------- 3. remote login & sharing
+# ----------------------------------------------------------- 3. remote login
 
-step "Remote Login and Screen Sharing"
+step "Remote Login (SSH)"
 # A service counts as on only when something is listening on its port; launchd
 # owns both sockets, so this is true whether or not a session is active.
 listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
@@ -150,19 +140,8 @@ else
   summary "SSH" "OFF"
 fi
 
-# Screen Sharing (VNC, port 5900): the Mac equivalent of Remote Desktop.
-admins_only com.apple.access_screensharing
-if ! listening 5900; then
-  launchctl enable system/com.apple.screensharing >/dev/null 2>&1 || true
-  launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist >/dev/null 2>&1 || true
-  sleep 2
-fi
-if listening 5900; then
-  log OK "Screen Sharing is on, for administrators."; summary "Screen Sharing" "On (administrators)"
-else
-  fail "Could not turn on Screen Sharing. Turn it on in System Settings > General > Sharing." "screen sharing"
-  summary "Screen Sharing" "OFF"
-fi
+# Screen Sharing is reported, not changed: it has to be on already to run this remotely.
+if listening 5900; then summary "Screen Sharing" "On"; else summary "Screen Sharing" "Off"; fi
 
 # ----------------------------------------------------------- 4. admin SSH keys
 
