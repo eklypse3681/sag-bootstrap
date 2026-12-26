@@ -15,8 +15,9 @@
 #
 # The Tailscale auth key comes from TAILSCALE_AUTH_KEY, as with bootstrap.ps1. Use a
 # TAGGED, pre-approved key. Without one, Tailscale is installed but not enrolled.
-# Run it at the Mac or over Screen Sharing: macOS asks a person to approve
-# Tailscale's system extension and VPN configuration the first time.
+# It also turns on Remote Login and Screen Sharing for administrators. Run it at
+# the Mac: macOS asks a person to approve Tailscale's system extension and VPN
+# configuration the first time.
 #
 # Options:
 #   --name <host>        set the computer name (ComputerName, HostName, LocalHostName)
@@ -118,17 +119,49 @@ summary "Machine" "$CURRENT"
 # --------------------------------------------------- 3. remote login & sharing
 
 step "Remote Login and Screen Sharing"
-if launchctl print system/com.openssh.sshd >/dev/null 2>&1; then
-  log OK "Remote Login (SSH) is on."; summary "SSH" "On"
+# A service counts as on only when something is listening on its port; launchd
+# owns both sockets, so this is true whether or not a session is active.
+listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
+
+# Limit a service to administrators: macOS allows everyone unless the service's
+# com.apple.access_* group exists, so create it and nest the admin group in it.
+# Equivalent to "Allow access for: Administrators" in System Settings.
+admins_only() {  # group
+  dseditgroup -o read "$1" >/dev/null 2>&1 || dseditgroup -o create -q "$1" >/dev/null 2>&1
+  dseditgroup -o checkmember -m admin "$1" 2>/dev/null | grep -q '^yes' ||
+    dseditgroup -o edit -a admin -t group "$1" >/dev/null 2>&1
+}
+
+# Remote Login. systemsetup needs Full Disk Access for the calling app on current
+# macOS, so launchd is tried as well.
+admins_only com.apple.access_ssh
+if ! listening 22; then
+  systemsetup -f -setremotelogin on >/dev/null 2>&1 || true
+  if ! listening 22; then
+    launchctl enable system/com.openssh.sshd >/dev/null 2>&1 || true
+    launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist >/dev/null 2>&1 || true
+  fi
+  sleep 2
+fi
+if listening 22; then
+  log OK "Remote Login (SSH) is on, for administrators."; summary "SSH" "On (administrators)"
 else
-  fail "Remote Login is off. Turn it on: System Settings > General > Sharing > Remote Login." "ssh"
+  fail "Could not turn on Remote Login. Give Terminal Full Disk Access (Privacy & Security) and re-run, or turn it on in System Settings > General > Sharing." "ssh"
   summary "SSH" "OFF"
 fi
-if launchctl print system/com.apple.screensharing >/dev/null 2>&1; then
-  log OK "Screen Sharing is on."; summary "Screen Sharing" "On"
+
+# Screen Sharing (VNC, port 5900): the Mac equivalent of Remote Desktop.
+admins_only com.apple.access_screensharing
+if ! listening 5900; then
+  launchctl enable system/com.apple.screensharing >/dev/null 2>&1 || true
+  launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist >/dev/null 2>&1 || true
+  sleep 2
+fi
+if listening 5900; then
+  log OK "Screen Sharing is on, for administrators."; summary "Screen Sharing" "On (administrators)"
 else
-  log WARN "Screen Sharing is off. Turn it on in System Settings > General > Sharing for remote desktop."
-  summary "Screen Sharing" "Off"
+  fail "Could not turn on Screen Sharing. Turn it on in System Settings > General > Sharing." "screen sharing"
+  summary "Screen Sharing" "OFF"
 fi
 
 # ----------------------------------------------------------- 4. admin SSH keys

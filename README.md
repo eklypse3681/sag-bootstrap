@@ -87,9 +87,8 @@ change its tags in the admin console or re-run `tailscale up --advertise-tags=..
 ## macOS
 
 `bootstrap.sh` does the same job on a Mac. Set the Mac up with **SAGAdmin as the
-first account** (so it holds the secure token FileVault needs), turn on **Remote
-Login** and **Screen Sharing** in System Settings > General > Sharing, then, at
-the Mac or over Screen Sharing:
+first account** (so it holds the secure token FileVault needs), then in Terminal
+at the Mac:
 
 ```bash
 curl -fsSL "https://raw.githubusercontent.com/eklypse3681/sag-bootstrap/main/bootstrap.sh?nocache=$RANDOM" | sudo TAILSCALE_AUTH_KEY="tskey-auth-..." bash -s -- --name sag-mba-206
@@ -102,6 +101,9 @@ approve Tailscale's system extension and VPN configuration the first time.
 What it changes:
 
 - computer name, only with `--name`
+- Remote Login (SSH) and Screen Sharing turned on, limited to administrators
+  (`com.apple.access_ssh` / `com.apple.access_screensharing` groups). If macOS
+  refuses Remote Login, give Terminal Full Disk Access and re-run
 - `/etc/ssh/clinicfleet_admin_keys` plus an sshd rule so members of `admin` also
   accept the fleet key (the Windows `administrators_authorized_keys` model);
   validated with `sshd -t` and rolled back if rejected
